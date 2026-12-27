@@ -39,6 +39,10 @@ from datetime import datetime as dt
 from scipy.interpolate import interp1d
 
 
+# CMRR timestamps and SampleTime are measured in 2.5 ms clock ticks.
+CMRR_TICK_SECONDS = 2.5e-3
+
+
 def date2version(datestr, study_desc):
     """
     Map session date to a Conte Core protocol versions.
@@ -114,7 +118,7 @@ def convert_physio(ds, dest_dir, physio_stub, verbose=False):
 
     # Init time and wave_lines vectors
     t_puls, s_puls, dt_puls = [], [], 1.0
-    t_resp, s_resp, dt_resp = [], [], 1.0
+    t_resp, s_resp = [], []
 
     for wc in range(n_waves):
 
@@ -145,13 +149,13 @@ def convert_physio(ds, dest_dir, physio_stub, verbose=False):
             t_puls, s_puls, dt_puls = t, s, dt
 
         if "RESP" in waveform_name:
-            t_resp, s_resp, dt_resp = t, s, dt
+            t_resp, s_resp = t, s
 
     if (len(t_puls) > 0) & (len(t_resp) > 0):
 
-        # Zero time origin (identical offset for all waveforms) and scale to seconds
-        t_puls = (t_puls - t_puls[0]) * dt_puls
-        t_resp = (t_resp - t_resp[0]) * dt_resp
+        # Timestamp differences already include the ticks between samples.
+        t_puls = (t_puls - t_puls[0]) * CMRR_TICK_SECONDS
+        t_resp = (t_resp - t_resp[0]) * CMRR_TICK_SECONDS
 
         # Resample respiration wave_lines to match pulse wave_lines timing
         f = interp1d(t_resp, s_resp, kind='cubic', fill_value='extrapolate')
@@ -216,7 +220,7 @@ def parse_log(log_bytes, verbose=False):
                 waveform_name = p3
 
             if 'SampleTime' in p1:
-                dt = float(p3) * 1e-3
+                dt = float(p3) * CMRR_TICK_SECONDS
 
             if 'PULS' in p2 or 'RESP' in p2:
                 t_list.append(float(p1))
